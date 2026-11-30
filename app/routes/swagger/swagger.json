@@ -7207,6 +7207,9 @@
           },
           "404": {
             "description": "Report Not found"
+          },
+          "409": {
+            "description": "The supplied updatedAt does not match the current comments; the client's copy is stale. The body's updatedAt holds the current value (null if none exist)."
           }
         }
       }

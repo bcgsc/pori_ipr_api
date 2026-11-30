@@ -276,6 +276,15 @@ schemas.reportUpdate.properties.template = {
   type: 'string', description: 'Template name',
 };
 
+// analyst comments update (optional staleness check)
+schemas.analystCommentsUpdate.properties.updatedAt = {
+  type: 'string',
+  format: 'date-time',
+  nullable: true,
+  description: 'updatedAt of the comments the client loaded; a mismatch returns 409. '
+    + 'Null means no comments existed. Omit to skip the check.',
+};
+
 // germline report update (add biofxAssigned user ident)
 schemas.germlineSmallMutationUpdate.properties.biofxAssigned = {
   type: 'string', format: 'uuid',

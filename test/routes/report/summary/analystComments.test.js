@@ -85,6 +85,154 @@ describe('/reports/{REPORTID}/summary/analyst-comments', () => {
           .expect(404);
       });
     });
+
+    describe('Test PUT stale check', () => {
+      const getCurrent = async () => {
+        const res = await request
+          .get(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .expect(200);
+        return res.body;
+      };
+
+      test('PUT / comment - 200 with matching updatedAt', async () => {
+        const current = await getCurrent();
+
+        const res = await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Saved with a fresh timestamp', updatedAt: current.updatedAt})
+          .expect(200);
+
+        expect(res.body.comments).toBe('Saved with a fresh timestamp');
+        expect(res.body.updatedAt).not.toBe(current.updatedAt);
+      });
+
+      test('PUT / comment - 409 with stale updatedAt', async () => {
+        const stale = await getCurrent();
+
+        // Another session saves first
+        await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Saved by the other tab', updatedAt: stale.updatedAt})
+          .expect(200);
+        const latest = await getCurrent();
+
+        const res = await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Saved by the stale tab', updatedAt: stale.updatedAt})
+          .expect(409);
+
+        expect(res.body.error.message).toContain('changed');
+        expect(res.body.updatedAt).toBe(latest.updatedAt);
+        expect((await getCurrent()).comments).toBe('Saved by the other tab');
+      });
+
+      test('PUT / comment - 409 with a future updatedAt', async () => {
+        const current = await getCurrent();
+        const future = new Date(new Date(current.updatedAt).getTime() + 60000).toISOString();
+
+        await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Saved from the future', updatedAt: future})
+          .expect(409);
+      });
+
+      test('PUT / comment - 409 with null updatedAt when comments exist', async () => {
+        await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Thought there were none', updatedAt: null})
+          .expect(409);
+      });
+
+      test('PUT / comment - 400 with malformed updatedAt', async () => {
+        await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Bad timestamp', updatedAt: 'not-a-date'})
+          .expect(400);
+      });
+
+      test('PUT / comment - 200 without updatedAt skips the check', async () => {
+        const res = await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Saved without a timestamp'})
+          .expect(200);
+
+        expect(res.body.comments).toBe('Saved without a timestamp');
+      });
+
+      test('PUT / comment - 409 keeps signatures', async () => {
+        const user = await db.models.user.findOne({where: {username}});
+        const [signature] = await db.models.signatures.findOrCreate({
+          where: {reportId: report.id},
+          defaults: {reportId: report.id},
+        });
+        await signature.update({authorId: user.id, authorSignedAt: new Date()});
+        const current = await getCurrent();
+
+        await request
+          .put(`/api/reports/${report.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Should not revoke', updatedAt: new Date(0).toISOString()})
+          .expect(409);
+
+        await signature.reload();
+        expect(signature.authorId).toBe(user.id);
+        expect((await getCurrent()).updatedAt).toBe(current.updatedAt);
+      });
+    });
+
+    describe('Test PUT stale check when no comments exist', () => {
+      let emptyReport;
+
+      // One report for both tests, as the force delete is slow; the 409 must run first
+      beforeAll(async () => {
+        const template = await db.models.template.findOne({where: {name: 'genomic'}});
+        emptyReport = await db.models.report.create({
+          templateId: template.id,
+          patientId: 'PATIENT1234',
+        });
+      });
+
+      test('PUT / comment - 409 when expecting comments that do not exist', async () => {
+        await request
+          .put(`/api/reports/${emptyReport.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'Expected an existing comment', updatedAt: new Date().toISOString()})
+          .expect(409);
+      });
+
+      test('PUT / comment - 200 creates with null updatedAt', async () => {
+        const res = await request
+          .put(`/api/reports/${emptyReport.ident}/summary/analyst-comments`)
+          .auth(username, password)
+          .type('json')
+          .send({comments: 'First comment', updatedAt: null})
+          .expect(200);
+
+        expect(res.body.comments).toBe('First comment');
+      });
+
+      afterAll(async () => {
+        return db.models.report.destroy({where: {ident: emptyReport.ident}, force: true});
+      });
+    });
   });
 
   describe('DELETE', () => {
