@@ -329,6 +329,7 @@ Then to start the container
 
 ```bash
 docker run -e IPR_DATABASE_HOSTNAME=localhost \
+  -e IPR_DEPLOYMENT=docker \
   -e IPR_DATABASE_NAME=ipr_demo \
   -e IPR_DATABASE_PASSWORD=root \
   -e IPR_DATABASE_USERNAME=ipr_service \
@@ -337,9 +338,15 @@ docker run -e IPR_DATABASE_HOSTNAME=localhost \
   -e IPR_GRAPHKB_URI='http://localhost:8080/api' \
   -e IPR_KEYCLOAK_KEYFILE=/keys/keycloak.key \
   -e IPR_KEYCLOAK_URI='http://localhost:8888/auth/realms/PORI/protocol/openid-connect/token' \
+  -e KEYCLOAK_ADMIN_USER \
+  -e KEYCLOAK_ADMIN_PASS \
   --mount type=bind,source="$(pwd)"/keys,target=/keys \
   bcgsc/pori-ipr-api:latest
 ```
+
+Export `KEYCLOAK_ADMIN_USER` and `KEYCLOAK_ADMIN_PASS` in the host environment before running this example, or supply them to the API container through your deployment's secret management. These must be credentials for a Keycloak admin with permission to create users in the `PORI` realm; the IPR admin user's credentials do not grant Keycloak admin access.
+
+Keycloak user creation is enabled by `IPR_DEPLOYMENT=docker`, independently of `NODE_ENV`. The API uses the configured `IPR_KEYCLOAK_URI` without requiring a specific port. Local user passwords stay in the API database; Keycloak users receive a temporary password that must be reset on initial login.
 
 ## Reports search endpoint
 
@@ -358,7 +365,15 @@ Example query: **/reports?searchParams=[keyVariant|EGFR|0.8][diagnosis|lung canc
 
 | IPR API | IPR Client | GraphKB API |
 |---------|------------|-------------|
-| v8.3.0  | ~v7.1.2    | ~v3.16.0    |
+| v8.8.2  | ~v7.6.0    | ~v3.17.0    |
+| v8.8.1  | ~v7.6.0    | ~v3.17.0    |
+| v8.8.0  | ~v7.6.0    | ~v3.17.0    |
+| v8.7.0  | ~v7.6.0    | ~v3.17.0    |
+| v8.6.0  | ~v7.6.0    | ~v3.17.0    |
+| v8.5.0  | ~v7.5.0    | ~v3.17.0    |
+| v8.4.0  | ~v7.4.0    | ~v3.17.0    |
+| v8.3.1  | ~v7.1.1    | ~v3.17.0    |
+| v8.3.0  | ~v7.1.1    | ~v3.17.0    |
 | v8.2.0  | ~v7.1.0    | ~v3.15.0    |
 | v8.1.0  | ~v7.0.0    | ~v3.15.0    |
 | v8.0.0  | ~v6.30.0   | ~v3.15.0    |
