@@ -132,7 +132,7 @@ router.route('/:userByIdent([A-z0-9-]{36})')
       if (req.body.type) {
         logger.error(`User: ${req.user.username} is not allowed to update their account type`);
         return res.status(HTTP_STATUS.StatusCodes.FORBIDDEN).json({
-          error: {message: 'You are not allowerd to update your account type'},
+          error: {message: 'You are not allowed to update your account type'},
         });
       }
     }
